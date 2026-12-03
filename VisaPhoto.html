@@ -5269,6 +5269,14 @@ const PRESETS = [
   digital:{w:900,h:1200,sizes:[[900,1200],[1200,1600],[1500,2000]],minKB:500,maxKB:3072, aspect:0.75},
   bg:['lightgrey','offwhite','white'], glasses:'avoid',
   note:'Online: portrait 3:4, 900×1200 to 2250×3000 px, 500 KB–3 MB, not altered. Prints: 35×45 mm. Head range uses the usual ICAO 32–36 mm.'},
+ {id:'korea', name:'South Korea — visa', print:[35,45], head:[25,35], crown:'hair',
+  digital:{w:413,h:531,sizes:[[413,531],[600,771],[827,1063]],minKB:0,maxKB:0},
+  bg:['white','offwhite'], glasses:'avoid',
+  note:'35×45 mm, full face length 25–35 mm (Korean consulate notice). Plain light background, evenly lit; ears should be visible. Must not be the same photo used for another ID issued in the last 6 months.'},
+ {id:'keta', name:'South Korea — K-ETA (online)', print:[35,45], head:[32,36], crown:'hair',
+  digital:{w:600,h:600,sizes:[[500,500],[600,600],[700,700]],minKB:0,maxKB:100, aspect:1, headScale:0.8},
+  bg:['white','offwhite'], glasses:'avoid',
+  note:'K-ETA upload: JPG, at most 700×700 px and under 100 KB (as reported by photo services; the official portal checks automatically). Head centred with shoulders and upper chest visible.'},
  {id:'taiwan', name:'Taiwan (ROC) — visa / eVisa', print:[35,45], head:[32,36], crown:'skull',
   digital:{w:413,h:531,sizes:[[413,531],[600,771],[827,1063]],minKB:0,maxKB:0},
   bg:['white'], glasses:'avoid',
@@ -5365,8 +5373,13 @@ async function analyse(src){
   if(S.ready===true){
     try{
       const dets = await faceapi.detectAllFaces(work, new faceapi.TinyFaceDetectorOptions({inputSize:512, scoreThreshold:0.35})).withFaceLandmarks().withFaceExpressions();
-      S.faces = dets.length;
-      if(dets.length){ dets.sort((a,b)=>b.detection.box.area-a.detection.box.area); S.det=dets[0]; }
+      if(dets.length){
+        dets.sort((a,b)=>b.detection.box.area-a.detection.box.area); S.det=dets[0];
+        // Count another person only if the detection is confident AND plausibly sized
+        // (a second real person is rarely < 20% of the main face's area; fabric folds, collars and patterns are).
+        const main=dets[0].detection;
+        S.faces = 1 + dets.slice(1).filter(d=>d.detection.score>=0.7 && d.detection.box.area>=main.box.area*0.2).length;
+      }
     }catch(e){ console.error(e); }
   }
   if(S.det){
@@ -5498,7 +5511,7 @@ function cropRect(kind){ // in work coords; kind 'digital' | 'print'
   const p=S.preset; const H=p.print[1];
   const aspect = kind==='print' ? p.print[0]/p.print[1] : (p.digital.aspect || p.digital.w/p.digital.h);
   let [f0,f1]=headFracRange(p);
-  if(kind==='digital' && p.ukDigital){ f0*=0.78; f1*=0.78; }
+  const hs = p.digital.headScale || (p.ukDigital?0.78:1); if(kind==='digital' && hs!==1){ f0*=hs; f1*=hs; }
   const frac=f0+(f1-f0)*S.headPos;
   const headPx=Math.max(4,S.chinY-S.crownY);
   const ch=headPx/frac, cw=ch*aspect, ppm=ch/H;
@@ -5548,7 +5561,7 @@ function drawGuides(cv, rect){
   ctx.save(); ctx.lineWidth=Math.max(1,W/400);
   const chin=(S.chinY-rect.y)*sy;
   const mmPx=H/p.print[1];
-  let [h0,h1]=p.head; if(p.ukDigital){h0*=0.78;h1*=0.78;}
+  let [h0,h1]=p.head; const hs=p.digital.headScale||(p.ukDigital?0.78:1); h0*=hs; h1*=hs;
   // allowed crown band
   ctx.fillStyle='rgba(6,182,212,.13)'; ctx.fillRect(0,chin-h1*mmPx,W,(h1-h0)*mmPx);
   ctx.setLineDash([6,5]); ctx.strokeStyle='rgba(6,182,212,.9)';
@@ -5632,8 +5645,9 @@ function runChecks(rect){
   else add('ok','Face detected','One face found.');
   // Head size
   let hf=(S.chinY-S.crownY)/rect.h, hmm=hf*H; const [h0,h1]=p.head;
-  if(!p.ukDigital) add(hmm>=h0-0.05&&hmm<=h1+0.05?'ok':'bad','Head size', 'Chin to '+(p.crown==='skull'?'natural top of head':'top of hair')+': '+hmm.toFixed(1)+' mm on the print (allowed '+h0+'–'+h1+' mm, '+Math.round(h0/H*100)+'–'+Math.round(h1/H*100)+'% of height).');
-  else add('ok','Head size (UK digital)','Extra space is kept around the head because the UK system crops automatically. Printed sheets use '+h0+'–'+h1+' mm.');
+  if(!p.ukDigital && !p.digital.headScale) add(hmm>=h0-0.05&&hmm<=h1+0.05?'ok':'bad','Head size', 'Chin to '+(p.crown==='skull'?'natural top of head':'top of hair')+': '+hmm.toFixed(1)+' mm on the print (allowed '+h0+'–'+h1+' mm, '+Math.round(h0/H*100)+'–'+Math.round(h1/H*100)+'% of height).');
+  else if(p.ukDigital) add('ok','Head size (UK digital)','Extra space is kept around the head because the UK system crops automatically. Printed sheets use '+h0+'–'+h1+' mm.');
+  else add('ok','Head size (online file)','Head fills '+Math.round(hf*100)+'% of the upload height, leaving shoulders and upper chest visible. Printed sheets use '+h0+'–'+h1+' mm.');
   if(S.crownEstimated && S.pts) add('warn','Top of head','The top of the hair could not be found exactly (busy or dark background, or hair similar to the background). Drag the cyan line to the very top of the hair.');
   else if(p.crown==='skull') add('info','Crown definition','This document measures to the natural top of the head (the skull, not hair volume). The cyan line uses an estimate from the face proportions: adjust it if you have a lot of hair.');
   if(S.crownTouchesTop) add('warn','Head cut off in original','The hair seems to touch the top edge of the source photo. Retake it with more space above the head.');
