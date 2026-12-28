@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<!-- saved from url=(0199)file:///C:/Users/KARTH/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/scratch-workspaces/8dde8f61-d0a5-4a78-8d60-c1c11d087505/9fd4c3c6-5b4d-4c5e-9c8b-a523af4f66e5/scratch-2026-12-28-78091b/index.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>பரமபதம் · Parama Padham</title>
+<style>
+:root {
+  --cream: #fdf0d2; --paper: #fff9ea; --ink: #40190f; --soft: #7a4a34;
+  --red: #b3171c; --red-dark: #7f0d12; --gold: #f2b91d; --line: #dfbd77;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100dvh; background: #f6dfac; color: var(--ink);
+  font: 16px/1.45 "Nirmala UI", "Noto Sans Tamil", "Tamil Sangam MN", Latha, system-ui, sans-serif;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #1656a8; outline-offset: 2px; }
+
+main {
+  --board-w: max(520px, calc((100dvh - 24px) * .75));
+  display: grid; gap: 12px 20px; padding: 12px; justify-content: center;
+  grid-template: "board tools" auto "board controls" auto "board players" 1fr / min(var(--board-w), calc(100vw - 364px)) 320px;
+}
+#board {
+  grid-area: board; align-self: start; position: relative; width: 100%; aspect-ratio: 3 / 4;
+  container-type: inline-size; box-shadow: 0 6px 24px #40190f40;
+}
+#board img { display: block; width: 100%; height: 100%; }
+
+.token {
+  position: absolute; transform: translate(-50%, -50%); border-radius: 50%;
+  display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 700; line-height: 1;
+  border: max(1.5px, .28cqw) solid #fff; box-shadow: 0 0 0 1px #0009, 0 .4cqw .7cqw #0008; z-index: 1;
+}
+.token.now { z-index: 2; animation: pulse 1.2s infinite; }
+.token.moving { z-index: 3; animation: none; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 1px #0009, 0 0 0 .9cqw #ffd21fcc; } }
+
+#tools { grid-area: tools; display: flex; flex-wrap: wrap; gap: 6px; }
+#tools button, .plain {
+  border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 11px; min-height: 40px;
+}
+#tools button:hover, .plain:hover { background: #fff; border-color: var(--red); }
+
+#controls {
+  grid-area: controls; background: var(--red); color: #fff; border-radius: 14px; padding: 16px;
+  display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; align-items: center;
+}
+#turn { font-size: 1.3rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+#message { min-height: 4.4em; margin-top: 4px; color: #ffe9bd; }
+#roll {
+  grid-column: 1 / -1; border: 0; border-radius: 10px; min-height: 50px; font-size: 1.1rem; font-weight: 700;
+  background: var(--gold); color: var(--ink);
+}
+#roll:hover:not(:disabled) { background: #ffd04a; }
+#roll:disabled { background: #8f2a22; color: #ffdfae; cursor: default; }
+
+.scene { width: 72px; height: 72px; margin: 10px; perspective: 340px; }
+#die { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.2,.7,.3,1); }
+.face {
+  position: absolute; inset: 0; background: #fffaf0; border: 1px solid #d9bb8b; border-radius: 11px; padding: 10px;
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; backface-visibility: hidden;
+}
+.face i { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.face.one i { width: 20px; height: 20px; background: var(--red); }
+
+#players { grid-area: players; margin: 0; padding: 0; list-style: none; align-self: start; background: var(--paper); border-radius: 12px; border: 1px solid var(--line); overflow: auto; max-height: max(220px, calc(100dvh - 370px)); }
+#players li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 7px 12px; }
+#players li + li { border-top: 1px solid #f0dcb0; }
+#players li.now { background: #ffe7a3; }
+#players .name { overflow-wrap: anywhere; }
+#players small { color: var(--soft); }
+#players .pos { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.chip { width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+
+dialog { border: 3px solid var(--gold); outline: 2px solid var(--red); border-radius: 14px; background: var(--paper); color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; }
+dialog::backdrop { background: #40190f99; }
+dialog h1, dialog h2 { margin: 0 0 12px; color: var(--red-dark); font-size: 1.5rem; line-height: 1.25; }
+dialog li { margin: 5px 0; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper button { width: 44px; height: 44px; font-size: 1.4rem; padding: 0; }
+.stepper output { min-width: 2ch; text-align: center; font-size: 1.4rem; font-weight: 700; }
+#seats { max-height: 44dvh; overflow: auto; margin: 14px 0; padding: 3px; display: grid; gap: 8px; }
+.seat { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; }
+.seat input { width: 100%; min-width: 0; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: #fff; }
+.seat button { min-width: 104px; }
+.seat button[aria-pressed=true] { background: #ffe7a3; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.main { border: 0; border-radius: 8px; background: var(--red); color: #fff; font-weight: 700; min-height: 44px; padding: 8px 20px; }
+.main:hover { background: var(--red-dark); }
+
+@media (max-width: 900px) {
+  main { grid-template: "tools" auto "board" auto "players" auto "controls" auto / minmax(0, 640px); padding: 8px; gap: 8px; }
+  #controls { position: sticky; bottom: 8px; z-index: 5; padding: 10px 12px; gap: 6px 10px; box-shadow: 0 4px 18px #40190f80; }
+  #turn { font-size: 1.1rem; }
+  #message { font-size: .9rem; min-height: 2.9em; margin: 0; }
+  .scene { width: 52px; height: 52px; margin: 6px; }
+  .face { padding: 6px; } .face i { width: 9px; height: 9px; } .face.one i { width: 14px; height: 14px; }
+  #players { max-height: none; }
+}
+@media (prefers-reduced-motion: reduce) { .token.now { animation: none; } #die { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="board"><img src="./பரமபதம் · Parama Padham_files/board.jpg" alt="Parama Padham board with 132 squares, snakes and ladders"></div>
+  <nav id="tools">
+    <button id="newBtn">New game</button><button id="rulesBtn">How to play</button><button id="langBtn">தமிழ்</button>
+    <button id="soundBtn">Sound: on</button><button id="speedBtn">Speed: normal</button>
+  </nav>
+  <section id="controls">
+    <div><div id="turn"></div><div id="message" aria-live="polite"></div></div>
+    <div class="scene" aria-hidden="true"><div id="die" style="--h: 36px; transition-duration: 0s; transform: translateZ(calc(var(--h) * -1)) rotateX(0deg) rotateY(0deg);"><div class="face one" style="transform: translateZ(var(--h));"><i style="grid-area: 2 / 2;"></i></div><div class="face" style="transform: rotateX(-90deg) translateZ(var(--h));"><i style="grid-area: 1 / 1;"></i><i style="grid-area: 3 / 3;"></i></div><div class="face" style="transform: rotateY(90deg) translateZ(var(--h));"><i style="grid-area: 1 / 1;"></i><i style="grid-area: 2 / 2;"></i><i style="grid-area: 3 / 3;"></i></div><div class="face" style="transform: rotateY(-90deg) translateZ(var(--h));"><i style="grid-area: 1 / 1;"></i><i style="grid-area: 1 / 3;"></i><i style="grid-area: 3 / 1;"></i><i style="grid-area: 3 / 3;"></i></div><div class="face" style="transform: rotateX(90deg) translateZ(var(--h));"><i style="grid-area: 1 / 1;"></i><i style="grid-area: 1 / 3;"></i><i style="grid-area: 2 / 2;"></i><i style="grid-area: 3 / 1;"></i><i style="grid-area: 3 / 3;"></i></div><div class="face" style="transform: rotateY(180deg) translateZ(var(--h));"><i style="grid-area: 1 / 1;"></i><i style="grid-area: 1 / 3;"></i><i style="grid-area: 2 / 1;"></i><i style="grid-area: 2 / 3;"></i><i style="grid-area: 3 / 1;"></i><i style="grid-area: 3 / 3;"></i></div></div></div>
+    <button id="roll" disabled="">Roll the die</button>
+  </section>
+  <ol id="players"></ol>
+</main>
+
+<dialog id="setup">
+  <h1 data-t="title">Parama Padham</h1>
+  <div class="row"><span data-t="count">Number of players</span>
+    <div class="stepper"><button class="plain" id="less" disabled="" aria-label="Number of players −">−</button><output id="count">2</output><button class="plain" id="more" aria-label="Number of players +">+</button></div>
+  </div>
+  <div id="seats"><div class="seat"><span class="chip" style="--c: #c2185b;">1</span><input maxlength="16" placeholder="Player 1" aria-label="Name of player 1"><button class="plain" aria-pressed="false" aria-label="Player 1: Bot">Person</button></div><div class="seat"><span class="chip" style="--c: #1565c0;">2</span><input maxlength="16" placeholder="Bot 2" aria-label="Name of player 2"><button class="plain" aria-pressed="true" aria-label="Player 2: Bot">Bot</button></div></div>
+  <div class="actions"><button class="plain" id="setupLang">தமிழ்</button><button class="plain" id="cancel" data-t="cancel" hidden="">Cancel</button><button class="main" id="start" data-t="start">Start game</button></div>
+</dialog>
+<dialog id="rules"><h2 data-t="rules">How to play</h2><ul id="ruleList"><li>Roll a 1 to enter the board at square 1.</li><li>Rolling 1, 5 or 6 gives one more roll, with no limit.</li><li>The piece moves after every roll.</li><li>A snake's head takes you down to its tail. The foot of a ladder takes you to its top.</li><li>Players can share a square.</li><li>Reach 132 exactly. If a roll would pass 132, the piece stays where it is.</li><li>Play continues until the last player finishes.</li></ul><div class="actions"><button class="main" data-close="" data-t="close">Close</button></div></dialog>
+<dialog id="results"><h2 data-t="results">Final places</h2><ol id="ranking"></ol><div class="actions"><button class="plain" data-close="" data-t="close">Close</button><button class="main" id="again" data-t="newGame">New game</button></div></dialog>
+
+<script>
+"use strict";
+/* ---------- Board data ---------- */
+const LAST = 132, MIN = 2, MAX = 20;
+const LADDERS = {16:28, 19:39, 30:50, 41:61, 52:72, 63:83, 65:105, 74:94, 79:117, 87:115, 96:115};
+const SNAKES = {17:6, 26:3, 43:21, 47:25, 55:34, 59:8, 75:10, 97:73, 106:1, 111:89, 113:109, 119:95, 121:99};
+// Points along each snake's body, in pixels of the 1500 x 2000 board image.
+const BODIES = {
+  17: [[790,1635],[730,1650],[745,1680],[765,1705]],
+  26: [[500,1545],[550,1550],[470,1620],[530,1640],[480,1680],[410,1730]],
+  43: [[290,1460],[215,1480],[230,1550],[265,1610]],
+  47: [[390,1300],[440,1340],[370,1410],[450,1520],[365,1570]],
+  55: [[1400,1300],[1395,1360],[1408,1415]],
+  59: [[985,1220],[1030,1310],[1120,1390],[1090,1500],[1080,1600],[1025,1700],[1020,1770]],
+  75: [[1120,1090],[1170,1190],[1270,1240],[1290,1350],[1270,1500],[1260,1620],[1237,1745]],
+  97: [[1120,900],[1060,940],[1075,1010],[980,1050],[890,1080]],
+  106: [[640,780],[560,860],[450,950],[340,1060],[230,1095],[120,1110],[95,1180],[110,1300],[118,1450],[100,1600],[85,1700]],
+  111: [[130,680],[160,720],[105,780],[125,820],[108,880]],
+  113: [[380,690],[390,720],[310,745],[225,742]],
+  119: [[1130,700],[1140,730],[1060,780],[1020,830],[900,860],[850,930]],
+  121: [[1360,680],[1400,720],[1390,780],[1415,870]]
+};
+const COLORS = ["#c2185b","#1565c0","#2e7d32","#6a1b9a","#d84315","#00838f","#5d4037","#283593","#9e7700","#37474f",
+  "#ad1457","#0277bd","#558b2f","#8e24aa","#b71c1c","#00695c","#795548","#4527a0","#a34a00","#111111"];
+
+// Centre of a square, in image pixels. Rows zigzag from the bottom left.
+function centre(n) {
+  const row = Math.floor((n - 1) / 11), i = (n - 1) % 11, col = row % 2 ? 10 - i : i;
+  return [72 + (col + .5) * 123.2, 1800 - (row + .5) * 106.75];
+}
+
+/* ---------- Rules ---------- */
+const newGame = seats => ({ players: seats.map(s => ({ name: s.name, bot: s.bot, pos: 0, rank: 0 })), turn: 0, die: 1, over: false });
+
+// Applies one roll to the game and describes what happened.
+function applyRoll(g, d) {
+  const who = g.turn, p = g.players[who], from = p.pos;
+  const r = { who, d, from, step: from, to: from, kind: "move", rank: 0 };
+  if (from === 0) {
+    if (d === 1) { r.step = r.to = 1; r.kind = "enter"; } else r.kind = "wait";
+  } else if (from + d > LAST) r.kind = "over";
+  else {
+    r.step = r.to = from + d;
+    if (SNAKES[r.step]) { r.to = SNAKES[r.step]; r.kind = "snake"; }
+    else if (LADDERS[r.step]) { r.to = LADDERS[r.step]; r.kind = "ladder"; }
+  }
+  p.pos = r.to; g.die = d;
+  if (r.to === LAST) { r.kind = "finish"; r.rank = p.rank = 1 + Math.max(...g.players.map(q => q.rank)); }
+  g.over = g.players.every(q => q.rank);
+  r.again = !p.rank && (d === 1 || d === 5 || d === 6);
+  if (!r.again && !g.over) do g.turn = (g.turn + 1) % g.players.length; while (g.players[g.turn].rank);
+  return r;
+}
+function rollDie() {
+  const b = new Uint8Array(1);
+  do crypto.getRandomValues(b); while (b[0] >= 252); // keeps all six faces equally likely
+  return b[0] % 6 + 1;
+}
+
+/* ---------- Text ---------- */
+const TEXT = {
+  en: {
+    title: "Parama Padham", count: "Number of players", start: "Start game", cancel: "Cancel", close: "Close", newGame: "New game",
+    rules: "How to play", results: "Final places", person: "Person", bot: "Bot", player: n => `Player ${n}`, botName: n => `Bot ${n}`,
+    nameLabel: n => `Name of player ${n}`, soundOn: "Sound: on", soundOff: "Sound: off", normal: "Speed: normal", fast: "Speed: fast",
+    turn: n => `${n}'s turn`, roll: "Roll the die", rolling: "Rolling…", botRoll: "Bot is playing…", done: "Game finished", outside: "Not entered", square: "Square", place: n => `Place ${n}`,
+    begin: "Roll a 1 to enter the board.",
+    enter: r => `Rolled 1 and entered the board.`, wait: r => `Rolled ${r.d}. A 1 is needed to enter.`, over: r => `Rolled ${r.d}. That passes 132, so no move.`,
+    move: r => `Rolled ${r.d} and moved to ${r.to}.`, snake: r => `Rolled ${r.d}. Snake! Down from ${r.step} to ${r.to}.`,
+    ladder: r => `Rolled ${r.d}. Ladder! Up from ${r.step} to ${r.to}.`, finish: r => `Reached 132 in place ${r.rank}!`, again: "One more roll!",
+    ruleItems: ["Roll a 1 to enter the board at square 1.", "Rolling 1, 5 or 6 gives one more roll, with no limit.", "The piece moves after every roll.",
+      "A snake's head takes you down to its tail. The foot of a ladder takes you to its top.", "Players can share a square.",
+      "Reach 132 exactly. If a roll would pass 132, the piece stays where it is.", "Play continues until the last player finishes."]
+  },
+  ta: {
+    title: "பரமபதம்", count: "வீரர்களின் எண்ணிக்கை", start: "தொடங்கு", cancel: "ரத்து", close: "மூடு", newGame: "புதிய ஆட்டம்",
+    rules: "விதிமுறைகள்", results: "இறுதி இடங்கள்", person: "நபர்", bot: "கணினி", player: n => `வீரர் ${n}`, botName: n => `கணினி ${n}`,
+    nameLabel: n => `வீரர் ${n} பெயர்`, soundOn: "ஒலி: ஆம்", soundOff: "ஒலி: இல்லை", normal: "வேகம்: இயல்பு", fast: "வேகம்: அதிகம்",
+    turn: n => `${n} முறை`, roll: "பகடையை உருட்டு", rolling: "உருளுகிறது…", botRoll: "கணினி ஆடுகிறது…", done: "ஆட்டம் முடிந்தது", outside: "நுழையவில்லை", square: "கட்டம்", place: n => `இடம் ${n}`,
+    begin: "நுழைய 1 விழ வேண்டும்.",
+    enter: r => `1 விழுந்தது. ஆட்டத்தில் நுழைந்தாயிற்று.`, wait: r => `${r.d} விழுந்தது. நுழைய 1 வேண்டும்.`, over: r => `${r.d} விழுந்தது. 132-ஐத் தாண்டுவதால் நகர முடியாது.`,
+    move: r => `${r.d} விழுந்தது. கட்டம் ${r.to}.`, snake: r => `${r.d} விழுந்தது. பாம்பு! ${r.step} → ${r.to}.`,
+    ladder: r => `${r.d} விழுந்தது. ஏணி! ${r.step} → ${r.to}.`, finish: r => `132-ஐ அடைந்தாயிற்று! இடம் ${r.rank}.`, again: "மீண்டும் ஒரு முறை!",
+    ruleItems: ["1 விழுந்தால் கட்டம் 1-இல் நுழையலாம்.", "1, 5 அல்லது 6 விழுந்தால் மீண்டும் ஒரு முறை உருட்டலாம். இதற்கு வரம்பு இல்லை.", "ஒவ்வொரு முறை உருட்டிய பிறகும் காய் நகரும்.",
+      "பாம்பின் தலையில் நின்றால் வாலுக்கு இறங்க வேண்டும். ஏணியின் அடியில் நின்றால் உச்சிக்கு ஏறலாம்.", "ஒரே கட்டத்தில் பலர் இருக்கலாம்.",
+      "132-ஐச் சரியாக அடைய வேண்டும். தாண்டினால் காய் நகராது.", "கடைசி வீரர் முடிக்கும் வரை ஆட்டம் தொடரும்."]
+  }
+};
+
+/* ---------- State ---------- */
+const $ = id => document.getElementById(id);
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* play on without saving */ } };
+const prefs = Object.assign({ lang: "en", sound: true, fast: false }, load("padham.prefs"));
+let game = load("padham.game");
+let last = null;      // result of the latest roll, for the message
+let busy = false;     // a roll is being animated
+let run = 0;          // changes with every new game, which stops old animations
+let tokens = [];
+let seats = [{ name: "", bot: false }, { name: "", bot: true }];
+
+const t = () => TEXT[prefs.lang];
+const nameOf = (p, i) => p.name || (p.bot ? t().botName(i + 1) : t().player(i + 1));
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const pace = ms => prefs.fast ? ms * .3 : ms;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const chip = i => { const c = el("span", "chip", i + 1); c.style.setProperty("--c", COLORS[i]); return c; };
+
+/* ---------- Sound ---------- */
+let audio;
+function tone(from, to, len, delay = 0, type = "triangle", vol = .12) {
+  if (!prefs.sound) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") { audio.resume().catch(() => {}); if (!navigator.userActivation?.hasBeenActive) return; }
+    const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + len);
+  } catch { /* sound is optional */ }
+}
+const sounds = {
+  roll() { for (let i = 0; i < 6; i++) tone(170 + Math.random() * 160, 90, .05, i * .09, "square", .05); },
+  step() { tone(520, 430, .06); },
+  snake() { tone(620, 90, .9, 0, "sawtooth", .07); },
+  ladder() { [392, 494, 587, 784].forEach((f, i) => tone(f, f, .18, i * .1)); },
+  finish() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, .28, i * .13)); }
+};
+
+/* ---------- Drawing ---------- */
+function put(token, [x, y]) { token.style.left = x / 15 + "%"; token.style.top = y / 20 + "%"; }
+function size(token, s) { token.style.width = token.style.height = s + "cqw"; token.style.fontSize = s * .5 + "cqw"; }
+
+// Pieces that share a square are arranged in a small grid inside it.
+function layout() {
+  const groups = new Map();
+  game.players.forEach((p, i) => {
+    tokens[i].hidden = !p.pos;
+    tokens[i].style.display = p.pos ? "" : "none";
+    tokens[i].classList.toggle("now", !game.over && i === game.turn);
+    if (p.pos) groups.set(p.pos, [...(groups.get(p.pos) || []), i]);
+  });
+  for (const [pos, group] of groups) {
+    const cols = Math.ceil(Math.sqrt(group.length * 1.15)), rows = Math.ceil(group.length / cols);
+    const s = Math.min(4.4, 7.8 / cols, 6.7 / rows), [x, y] = centre(pos);
+    group.forEach((i, k) => {
+      size(tokens[i], s * .95);
+      put(tokens[i], [x + (k % cols - (cols - 1) / 2) * s * 15, y + (Math.floor(k / cols) - (rows - 1) / 2) * s * 15]);
+    });
+  }
+}
+function makeTokens() {
+  tokens.forEach(e => e.remove());
+  tokens = game.players.map((p, i) => { const e = el("div", "token", i + 1); e.style.setProperty("--c", COLORS[i]); $("board").append(e); return e; });
+}
+const TILT = { 1: [0, 0], 2: [90, 0], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 6: [0, 180] };
+let spin = 0;
+function showDie(d, turnIt) {
+  if (turnIt) spin += 2;
+  const [x, y] = TILT[d];
+  $("die").style.transitionDuration = turnIt ? pace(800) + "ms" : "0s";
+  $("die").style.transform = `translateZ(calc(var(--h) * -1)) rotateX(${x + spin * 360}deg) rotateY(${y + spin * 360}deg)`;
+}
+function makeDie() {
+  const pips = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  const at = { 1: "", 2: "rotateX(-90deg)", 3: "rotateY(90deg)", 4: "rotateY(-90deg)", 5: "rotateX(90deg)", 6: "rotateY(180deg)" };
+  for (const n in pips) {
+    const f = el("div", n === "1" ? "face one" : "face");
+    f.style.transform = `${at[n]} translateZ(var(--h))`;
+    for (const c of pips[n]) { const i = el("i"); i.style.gridArea = `${Math.ceil(c / 3)} / ${(c - 1) % 3 + 1}`; f.append(i); }
+    $("die").append(f);
+  }
+  const fit = () => $("die").style.setProperty("--h", $("die").offsetWidth / 2 + "px");
+  fit(); addEventListener("resize", fit);
+}
+function message() {
+  if (!last) return game.players[game.turn].pos ? "" : t().begin;
+  const p = game.players[last.who];
+  return `${nameOf(p, last.who)}: ${t()[last.kind](last)}${last.again ? " " + t().again : ""}`;
+}
+function drawButton() {
+  const p = game.players[game.turn];
+  $("roll").disabled = busy || game.over || p.bot;
+  $("roll").textContent = game.over ? t().done : busy ? t().rolling : p.bot ? t().botRoll : t().roll;
+}
+function draw() {
+  layout();
+  $("turn").textContent = game.over ? t().done : t().turn(nameOf(game.players[game.turn], game.turn));
+  $("message").textContent = message();
+  drawButton();
+  $("players").replaceChildren(...game.players.map((p, i) => {
+    const li = el("li", !game.over && i === game.turn ? "now" : ""), name = el("span", "name", nameOf(p, i));
+    if (p.bot && p.name) name.append(" ", el("small", "", t().bot));
+    li.append(chip(i), name, el("span", "pos", p.rank ? t().place(p.rank) : p.pos ? `${t().square} ${p.pos}` : t().outside));
+    return li;
+  }));
+  const now = $("players").querySelector(".now");
+  if (now) { // keep the current player visible without scrolling the page
+    const box = $("players");
+    if (now.offsetTop - box.offsetTop < box.scrollTop || now.offsetTop - box.offsetTop + now.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = now.offsetTop - box.offsetTop - 60;
+  }
+}
+function drawText() {
+  document.documentElement.lang = prefs.lang;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t()[e.dataset.t]);
+  $("newBtn").textContent = t().newGame; $("rulesBtn").textContent = t().rules;
+  $("langBtn").textContent = $("setupLang").textContent = prefs.lang === "en" ? "தமிழ்" : "English";
+  $("soundBtn").textContent = prefs.sound ? t().soundOn : t().soundOff;
+  $("speedBtn").textContent = prefs.fast ? t().fast : t().normal;
+  $("ruleList").replaceChildren(...t().ruleItems.map(x => el("li", "", x)));
+  drawSeats(); drawRanking();
+  if (tokens.length && !busy) draw();
+}
+function drawRanking() {
+  if (game?.over) $("ranking").replaceChildren(...game.players.map((p, i) => [p.rank, nameOf(p, i)]).sort((a, b) => a[0] - b[0]).map(x => el("li", "", x[1])));
+}
+
+/* ---------- Movement ---------- */
+// Timers are used instead of animation frames so the game keeps going in a background tab.
+async function glide(token, points, ms, id) {
+  if (calm.matches) return put(token, points.at(-1));
+  const lens = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  const total = lens.reduce((a, b) => a + b, 0), began = performance.now();
+  for (let k = 0; k < 1 && id === run;) {
+    k = Math.min(1, (performance.now() - began) / ms);
+    let left = k * total, i = 0;
+    while (i < lens.length - 1 && left > lens[i]) left -= lens[i++];
+    const f = lens[i] ? Math.min(1, left / lens[i]) : 1, a = points[i], b = points[i + 1];
+    put(token, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+    await sleep(14);
+  }
+}
+async function animate(r, id) {
+  const token = tokens[r.who];
+  if (r.step === r.from) return;
+  token.hidden = false; token.style.display = ""; token.classList.add("moving"); size(token, 4.8);
+  if (!r.from) put(token, [centre(1)[0], 1870]);
+  for (let n = r.from + 1; n <= r.step && id === run; n++) {
+    sounds.step();
+    await glide(token, [n === 1 ? [centre(1)[0], 1870] : centre(n - 1), centre(n)], pace(210), id);
+    await sleep(pace(50));
+  }
+  if (id === run && r.to !== r.step) {
+    $("message").textContent = message();
+    await sleep(pace(300));
+    sounds[r.kind]();
+    const body = r.kind === "snake" ? BODIES[r.step] : [];
+    await glide(token, [centre(r.step), ...body, centre(r.to)], pace(r.kind === "snake" ? 1500 : 1000), id);
+  }
+  if (id === run && r.rank) sounds.finish();
+  token.classList.remove("moving");
+}
+async function play() {
+  if (busy || !game || game.over) return;
+  const id = run;
+  busy = true; drawButton();
+  const r = applyRoll(game, rollDie());
+  store("padham.game", game); // saved before the animation, so a refresh cannot undo a roll
+  sounds.roll(); showDie(r.d, true);
+  await sleep(calm.matches ? 150 : pace(850));
+  if (id !== run) return;
+  last = r;
+  await animate(r, id);
+  if (id !== run) return;
+  busy = false; draw(); next();
+}
+async function next() {
+  if (game.over) { drawRanking(); $("results").showModal(); return; }
+  if (!game.players[game.turn].bot) return;
+  const id = run;
+  await sleep(pace(900));
+  while (id === run && document.querySelector("dialog[open]")) await sleep(200);
+  if (id === run) play();
+}
+function begin(g) {
+  run++; busy = false; last = null; game = g;
+  store("padham.game", game);
+  makeTokens(); showDie(game.die, false); draw();
+  if (!game.over) next();
+}
+
+/* ---------- Setup and buttons ---------- */
+function drawSeats() {
+  $("count").textContent = seats.length;
+  $("less").disabled = seats.length <= MIN; $("more").disabled = seats.length >= MAX;
+  $("less").ariaLabel = `${t().count} −`; $("more").ariaLabel = `${t().count} +`;
+  $("seats").replaceChildren(...seats.map((s, i) => {
+    const row = el("div", "seat"), input = el("input"), kind = el("button", "plain", s.bot ? t().bot : t().person);
+    input.value = s.name; input.maxLength = 16; input.placeholder = nameOf({ bot: s.bot }, i); input.ariaLabel = t().nameLabel(i + 1);
+    input.oninput = () => s.name = input.value.trim();
+    kind.ariaPressed = s.bot; kind.ariaLabel = `${t().player(i + 1)}: ${t().bot}`;
+    kind.onclick = () => { s.bot = !s.bot; kind.textContent = s.bot ? t().bot : t().person; kind.ariaPressed = s.bot; input.placeholder = nameOf({ bot: s.bot }, i); };
+    row.append(chip(i), input, kind);
+    return row;
+  }));
+}
+function openSetup() {
+  if (game) seats = game.players.map(p => ({ name: p.name, bot: p.bot }));
+  $("cancel").hidden = !game;
+  drawSeats(); $("setup").showModal(); $("start").focus();
+}
+const setPref = (k, v) => { prefs[k] = v; store("padham.prefs", prefs); drawText(); };
+$("roll").onclick = play;
+$("newBtn").onclick = openSetup;
+$("again").onclick = () => { $("results").close(); openSetup(); };
+$("rulesBtn").onclick = () => $("rules").showModal();
+$("langBtn").onclick = $("setupLang").onclick = () => setPref("lang", prefs.lang === "en" ? "ta" : "en");
+$("soundBtn").onclick = () => setPref("sound", !prefs.sound);
+$("speedBtn").onclick = () => setPref("fast", !prefs.fast);
+$("less").onclick = () => { seats.pop(); drawSeats(); };
+$("more").onclick = () => { seats.push({ name: "", bot: false }); drawSeats(); $("seats").scrollTop = 1e6; };
+$("cancel").onclick = () => $("setup").close();
+$("setup").oncancel = e => { if (!game) e.preventDefault(); };
+$("start").onclick = () => { $("setup").close(); begin(newGame(seats)); };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+addEventListener("keydown", e => {
+  if (e.code === "Space" && !e.repeat && !e.target.closest("button, input") && !document.querySelector("dialog[open]")) {
+    e.preventDefault(); if (!$("roll").disabled) play();
+  }
+});
+
+makeDie();
+if (!(Array.isArray(game?.players) && game.players.length >= MIN && game.players.length <= MAX && game.players[game.turn])) game = null;
+drawText();
+if (game) begin(game); else { showDie(1, false); $("roll").textContent = t().roll; $("roll").disabled = true; openSetup(); }
+</script>
+
+
+</body></html>
