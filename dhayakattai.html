@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>தாயக்கட்டை · Dhayakattai</title>
+<style>
+:root {
+  --cream: #fdf0d2; --paper: #fff9ea; --ink: #40190f; --soft: #7a4a34;
+  --red: #b3171c; --red-dark: #7f0d12; --gold: #f2b91d; --line: #dfbd77;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100dvh; background: #f6dfac; color: var(--ink);
+  font: 16px/1.45 "Nirmala UI", "Noto Sans Tamil", "Tamil Sangam MN", Latha, system-ui, sans-serif;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #1656a8; outline-offset: 2px; }
+
+main {
+  --board-w: max(480px, calc(100dvh - 24px));
+  display: grid; gap: 12px 20px; padding: 12px; justify-content: center;
+  grid-template: "board tools" auto "board controls" auto "board players" 1fr / min(var(--board-w), calc(100vw - 384px)) 340px;
+}
+#board {
+  grid-area: board; align-self: start; position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size;
+  --u: calc(100cqw / 8.6); background: #8c2f1b; border-radius: 10px; box-shadow: 0 6px 24px #40190f40;
+}
+.cell, .tray { position: absolute; padding: 0; border: 0; border-radius: 0; }
+.cell { width: var(--u); height: var(--u); background: #fff; box-shadow: inset 0 0 0 max(1px, .25cqw) #808080; }
+.cell.x { background: var(--bg); }
+.cell.x::before {
+  content: ""; position: absolute; inset: max(1px, .25cqw);
+  background: linear-gradient(to top right, #0000 calc(50% - .18cqw), #808080 0 calc(50% + .18cqw), #0000 0), linear-gradient(to bottom right, #0000 calc(50% - .18cqw), #808080 0 calc(50% + .18cqw), #0000 0);
+}
+.tray { background: #6d2213; border-radius: 99px; }
+.cell:disabled, .tray:disabled { cursor: default; }
+.can { z-index: 1; }
+.can::after { content: ""; position: absolute; inset: 0; border: max(3px, .7cqw) solid #ff8a00; border-radius: inherit; animation: pulse 1.1s infinite; }
+.target { z-index: 1; outline: max(3px, .7cqw) dashed #1656a8; outline-offset: calc(max(3px, .7cqw) * -1); }
+@keyframes pulse { 50% { opacity: .35; } }
+.token {
+  position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 2;
+  display: grid; place-items: center; background: var(--c); color: var(--on, #fff); font-weight: 700; line-height: 1;
+  border: max(1.5px, .35cqw) solid #fff; box-shadow: 0 0 0 1px #000b, 0 .4cqw .7cqw #0007;
+}
+.token.moving { z-index: 4; }
+
+#tools { grid-area: tools; display: flex; flex-wrap: wrap; gap: 6px; }
+#tools button, #tools a, .plain {
+  border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 11px; min-height: 40px;
+}
+#tools button:hover, #tools a:hover, .plain:hover { background: #fff; border-color: var(--red); }
+
+#tools a { color: inherit; text-decoration: none; }
+#controls {
+  grid-area: controls; background: var(--red); color: #fff; border-radius: 14px; padding: 16px;
+  display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; align-items: center;
+}
+#turn { font-size: 1.3rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+#message { min-height: 4.4em; margin-top: 4px; color: #ffe9bd; }
+#roll {
+  grid-column: 1 / -1; border: 0; border-radius: 10px; min-height: 50px; font-size: 1.1rem; font-weight: 700;
+  background: var(--gold); color: var(--ink);
+}
+#roll:hover:not(:disabled) { background: #ffd04a; }
+#roll:disabled { background: #8f2a22; color: #ffdfae; cursor: default; }
+
+.scene { display: grid; gap: 14px; width: 104px; margin: 6px; perspective: 600px; }
+.stick { --h: 15px; height: 30px; position: relative; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.2,.7,.3,1); }
+.side {
+  position: absolute; inset: 0; display: flex; justify-content: space-evenly; align-items: center; backface-visibility: hidden;
+  background: #e3b34a; border: 1px solid #8a6414; border-radius: 4px;
+}
+.side i { width: 13px; height: 13px; border-radius: 50%; background: var(--ink); }
+#pool { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 46px; }
+#pool button { min-width: 46px; min-height: 46px; border: 2px solid #ffdfae; border-radius: 10px; background: #8f2a22; color: #fff; font-size: 1.2rem; font-weight: 700; }
+#pool button[aria-pressed=true] { background: #fff; color: var(--red-dark); border-color: #ff8a00; }
+#pool button:disabled { opacity: .55; cursor: default; }
+
+#players { grid-area: players; margin: 0; padding: 0; list-style: none; align-self: start; background: var(--paper); border-radius: 12px; border: 1px solid var(--line); overflow: auto; max-height: max(220px, calc(100dvh - 370px)); }
+#players li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 7px 12px; }
+#players li + li { border-top: 1px solid #f0dcb0; }
+#players li.now { background: #ffe7a3; }
+#players .name { overflow-wrap: anywhere; }
+#players small { color: var(--soft); }
+#players .pos { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.chip { width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: var(--on, #fff); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+
+dialog { border: 3px solid var(--gold); outline: 2px solid var(--red); border-radius: 14px; background: var(--paper); color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; }
+dialog::backdrop { background: #40190f99; }
+dialog h1, dialog h2 { margin: 0 0 12px; color: var(--red-dark); font-size: 1.5rem; line-height: 1.25; }
+dialog li { margin: 5px 0; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper button { width: 44px; height: 44px; font-size: 1.4rem; padding: 0; }
+.stepper output { min-width: 2ch; text-align: center; font-size: 1.4rem; font-weight: 700; }
+#seats { max-height: 44dvh; overflow: auto; margin: 14px 0; padding: 3px; display: grid; gap: 8px; }
+.seat { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; }
+.seat input { width: 100%; min-width: 0; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: #fff; }
+.seat button { min-width: 104px; }
+.seat button[aria-pressed=true] { background: #ffe7a3; }
+#pathMap { display: block; width: min(300px, 100%); margin: 0 auto 8px; }
+.field { display: grid; gap: 4px; margin: 10px 0; }
+.field input, .joinrow input { width: 100%; min-width: 0; min-height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: #fff; }
+dialog h3 { margin: 20px 0 8px; font-size: 1.05rem; color: var(--red-dark); }
+.joinrow { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+#joinId { text-transform: uppercase; }
+#roomList { display: grid; gap: 6px; max-height: 190px; overflow: auto; padding: 3px; }
+#roomList button { display: flex; justify-content: space-between; gap: 10px; text-align: left; overflow-wrap: anywhere; }
+#netError { color: var(--red); font-weight: 700; margin: 10px 0 0; min-height: 1.4em; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.check input { width: 20px; height: 20px; accent-color: var(--red); }
+#newPass { width: 7em; min-height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: #fff; }
+#code { font-size: 2rem; font-weight: 700; letter-spacing: .12em; }
+#lobbySeats { list-style: none; padding: 3px; margin: 12px 0; max-height: 38dvh; overflow: auto; }
+#lobbySeats li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+.actions { flex-wrap: wrap; display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.main { border: 0; border-radius: 8px; background: var(--red); color: #fff; font-weight: 700; min-height: 44px; padding: 8px 20px; }
+.main:hover { background: var(--red-dark); }
+
+@media (max-width: 900px) {
+  main { grid-template: "tools" auto "board" auto "players" auto "controls" auto / minmax(0, 640px); padding: 8px; gap: 8px; }
+  #controls { position: sticky; bottom: 8px; z-index: 5; padding: 10px 12px; gap: 6px 10px; box-shadow: 0 4px 18px #40190f80; }
+  #turn { font-size: 1.1rem; }
+  #message { font-size: .9rem; min-height: 2.9em; margin: 0; }
+  .scene { width: 84px; gap: 8px; margin: 2px; } .stick { --h: 11px; height: 22px; } .side i { width: 10px; height: 10px; }
+  #players { max-height: none; }
+  .joinrow { grid-template-columns: 1fr 1fr; } .joinrow button { grid-column: 1 / -1; } .joinrow input { font-size: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) { .can::after { animation: none; } .stick { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="board"></div>
+  <nav id="tools">
+    <a id="gamesBtn" href="index.html" data-t="games"></a>
+    <button id="newBtn"></button><button id="onlineBtn" data-t="online"></button><button id="rulesBtn"></button><button id="langBtn"></button>
+    <button id="soundBtn"></button><button id="speedBtn"></button>
+  </nav>
+  <section id="controls">
+    <div><div id="turn"></div><div id="message" aria-live="polite"></div></div>
+    <div class="scene" aria-hidden="true"><div class="stick"></div><div class="stick"></div></div>
+    <div id="pool"></div>
+    <button id="roll"></button>
+  </section>
+  <ol id="players"></ol>
+</main>
+
+<dialog id="setup">
+  <h1 data-t="title"></h1>
+  <div class="row"><span data-t="count"></span>
+    <div class="stepper"><button class="plain" id="less">−</button><output id="count"></output><button class="plain" id="more">+</button></div>
+  </div>
+  <div id="seats"></div>
+  <div class="actions"><button class="plain" id="setupOnline" data-t="online"></button><button class="plain" id="setupLang"></button><button class="plain" id="cancel" data-t="cancel"></button><button class="main" id="start" data-t="start"></button></div>
+</dialog>
+<dialog id="online">
+  <h2 data-t="online"></h2>
+  <label class="field"><span data-t="yourName"></span><input id="myName" maxlength="16" autocomplete="nickname"></label>
+  <button class="main" id="resume" hidden></button>
+  <h3 data-t="openRooms"></h3>
+  <div id="roomList"></div>
+  <h3 data-t="joinByCode"></h3>
+  <div class="joinrow"><input id="joinId" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><input id="joinPass" maxlength="4" inputmode="numeric" autocomplete="off"><button class="main" id="joinBtn" data-t="join"></button></div>
+  <h3 data-t="createRoom"></h3>
+  <label class="field"><span data-t="roomName"></span><input id="newTitle" maxlength="24" autocomplete="off"></label>
+  <div class="row"><span data-t="count"></span><div class="stepper"><button class="plain" id="capLess">−</button><output id="cap"></output><button class="plain" id="capMore">+</button></div></div>
+  <div class="row"><label class="check"><input type="checkbox" id="lock"><span data-t="lock"></span></label><input id="newPass" maxlength="4" inputmode="numeric" autocomplete="off" hidden></div>
+  <p id="netError" role="alert"></p>
+  <div class="actions"><button class="plain" id="onlineLang"></button><button class="plain" data-close data-t="close"></button><button class="main" id="createBtn" data-t="create"></button></div>
+</dialog>
+<dialog id="lobby">
+  <h2 id="lobbyTitle"></h2>
+  <div class="row"><div><span data-t="roomCode"></span><div id="code"></div><div id="lobbyPass"></div></div><button class="plain" id="share" data-t="share"></button></div>
+  <ol id="lobbySeats"></ol>
+  <p id="lobbyHint" aria-live="polite"></p>
+  <div class="actions"><button class="plain" id="leaveLobby" data-t="leave"></button><button class="plain" id="addBot" data-t="addBot"></button><button class="main" id="startOnline" data-t="start"></button></div>
+</dialog>
+<dialog id="rules"><h2 data-t="rules"></h2><svg id="pathMap" viewBox="0 0 7 7" role="img"></svg><ul id="ruleList"></ul><div class="actions"><button class="main" data-close data-t="close"></button></div></dialog>
+<dialog id="results"><h2 data-t="results"></h2><ol id="ranking"></ol><div class="actions"><button class="plain" data-close data-t="close"></button><button class="main" id="again" data-t="newGame"></button></div></dialog>
+
+<script>
+"use strict";
+/* ---------- Board data ---------- */
+const HOME = 49, GATE = 24, COINS = 6, MIN = 2, MAX = 4, NUMBERS = [1, 2, 3, 4, 5, 6, 12];
+const CHANCE = { 1: 2, 2: 3, 3: 4, 4: 3, 5: 2, 6: 1, 12: 1 }; // out of 16
+// The order in which the bottom player's coins visit the squares. The server has the same table.
+const GRID = [
+  16, 15, 14, 13, 12, 11, 10,
+  17, 29, 30, 31, 32, 33,  9,
+  18, 28, 43, 44, 45, 34,  8,
+  19, 27, 42, 49, 46, 35,  7,
+  20, 26, 41, 48, 47, 36,  6,
+  21, 25, 40, 39, 38, 37,  5,
+  22, 23, 24,  1,  2,  3,  4];
+const MARKED = { 3: "#ffb6b6", 8: "#ffb6b6", 12: "#9cc2e6", 27: "#9cc2e6", 21: "#92d050", 36: "#92d050", 40: "#ffff66", 45: "#ffff66", 24: "#d0cece" };
+// Sides go anticlockwise from the bottom: yellow, blue, pink, green.
+const SIDES = [["#f2c200", "#40190f"], ["#1f5fae", "#fff"], ["#d6336c", "#fff"], ["#2f7d1e", "#fff"]];
+const PATHS = SIDES.map(() => []);
+GRID.forEach((n, i) => {
+  let r = Math.floor(i / 7), c = i % 7;
+  for (const path of PATHS) { path[n] = r * 7 + c; [r, c] = [6 - c, r]; }
+});
+const sideOf = (i, count) => count === 2 ? i * 2 : i; // two players sit opposite each other
+const cellOf = (g, who, pos) => PATHS[sideOf(who, g.players.length)][pos];
+
+/* ---------- Rules ---------- */
+const newGame = seats => ({
+  players: seats.map(s => ({ name: s.name, bot: s.bot, coins: Array(COINS).fill(0), open: false, cut: false, rank: 0 })), // open: has rolled a 1; coins: 0 in hand, 1 to 48 on the path, 49 home
+  turn: 0, rolling: true, pool: [], dice: [0, 1], over: false
+});
+const canMove = (p, from, v) => from ? from + v <= HOME && (p.cut || from > GATE || from + v <= GATE) : v === 1 || (v === 5 && p.open);
+const landing = (from, v) => from ? from + v : 1; // a coin comes in on square 1
+// The different moves the current player has. Coins on the same square count as one choice.
+function options(g) {
+  const p = g.players[g.turn], out = new Map();
+  for (const v of g.pool) p.coins.forEach((from, coin) => { if (canMove(p, from, v)) out.set(v + ":" + from, { coin, v, from }); });
+  return [...out.values()];
+}
+function endTurn(g) {
+  g.pool = []; g.rolling = true;
+  g.over = g.players.every(p => p.rank);
+  if (g.over) return;
+  do g.turn = (g.turn + 1) % g.players.length; while (g.players[g.turn].rank);
+  // Cutting is not demanded when it has become impossible: one player left, or nobody can move at all.
+  const left = g.players.filter(p => !p.rank);
+  if (left.length === 1 || !left.some(p => p.coins.some(c => NUMBERS.some(v => canMove(p, c, v))))) left.forEach(p => p.cut = true);
+}
+function rollSticks(g, a, b) {
+  const d = a + b || 12, r = { kind: "roll", who: g.turn, a, b, d, again: d === 1 || d === 5 || d === 6 || d === 12, lost: false };
+  g.dice = [a, b]; g.pool.push(d);
+  if (d === 1) g.players[g.turn].open = true; // from now on a 5 brings a coin in too
+  if (!r.again) {
+    g.rolling = false;
+    if (!options(g).length) { r.lost = true; endTurn(g); }
+  }
+  return r;
+}
+function moveCoin(g, coin, v) {
+  const who = g.turn, p = g.players[who], from = p.coins[coin], to = p.coins[coin] = landing(from, v), cell = cellOf(g, who, to);
+  const r = { kind: "move", who, coin, v, from, to, cuts: [], again: false, rank: 0 };
+  g.pool.splice(g.pool.indexOf(v), 1);
+  if (!(cell in MARKED)) g.players.forEach((q, o) => o !== who && q.coins.forEach((at, i) => {
+    if (at && cellOf(g, o, at) === cell) { r.cuts.push([o, i, at]); q.coins[i] = 0; }
+  }));
+  r.again = r.cuts.length > 0;
+  if (p.coins.every(c => c === HOME)) r.rank = p.rank = 1 + Math.max(...g.players.map(q => q.rank));
+  if (r.again) { p.cut = true; g.rolling = true; }
+  else if (r.rank || !options(g).length) endTurn(g);
+  return r;
+}
+// The chance, out of 16, that an opponent's next number cuts a coin standing here.
+function risk(g, who, pos) {
+  const cell = cellOf(g, who, pos);
+  if (!pos || cell in MARKED) return 0;
+  let sum = 0;
+  g.players.forEach((q, o) => o !== who && q.coins.forEach(at => {
+    for (const v of NUMBERS) if (at && canMove(q, at, v) && cellOf(g, o, at + v) === cell) sum += CHANCE[v];
+  }));
+  return sum;
+}
+function botChoice(g) {
+  const who = g.turn, p = g.players[who];
+  let best, top = -Infinity;
+  for (const m of options(g)) {
+    const to = landing(m.from, m.v), cell = cellOf(g, who, to);
+    let score = m.v + (risk(g, who, m.from) * m.from - risk(g, who, to) * to) / 5;
+    if (!(cell in MARKED)) g.players.forEach((q, o) => o !== who && q.coins.forEach(at => { if (at && cellOf(g, o, at) === cell) score += (p.cut ? 300 : 700) + at * 4; }));
+    if (to === HOME) score += 250;
+    if (!m.from) score += 120;
+    if (score > top) { top = score; best = m; }
+  }
+  return best;
+}
+function throwDice() {
+  const b = crypto.getRandomValues(new Uint8Array(2));
+  return [b[0] & 3, b[1] & 3];
+}
+
+/* ---------- Text ---------- */
+const TEXT = {
+  en: {
+    games: "All games", online: "Play online", yourName: "Your name", openRooms: "Rooms waiting for players", noRooms: "No rooms are waiting. Create one below.", joinByCode: "Join with a room code",
+    codeHint: "Room code", passHint: "Passcode", join: "Join", createRoom: "Create a room", roomName: "Room name (optional)", room: id => `Room ${id}`, lock: "Lock with a 4-digit passcode",
+    create: "Create room", roomCode: "Room code", passIs: p => `Passcode: ${p}`, share: "Share link", copied: "Link copied.", leave: "Leave room", addBot: "Add a bot", remove: "Remove",
+    host: "Host", you: "You", offline: "Offline", locked: "Locked", open: "Open", back: id => `Return to room ${id}`, waitFor: n => `Waiting for ${n}`, needTwo: "At least 2 players are needed.",
+    waitHost: "Waiting for the host to start.", ready: "Start when everyone is here.", lobby: "Waiting to start", reconnect: "Connection lost. Reconnecting…", backLobby: "Play again",
+    askLeave: "Leave this room? A bot will play your coins.",
+    errors: { size: "Choose 2 to 4 players.", badcode: "The passcode must be 4 digits.", busy: "The server has too many rooms. Try again later.", noroom: "No room has that code.", othergame: "That room is for Parama Padham. Open that game to join it.", gone: "That room has closed.",
+      wait: "Too many wrong passcodes. Try again in 10 minutes.", needcode: "This room is locked. Enter its passcode.", wrongcode: "Wrong passcode.", started: "That game has already started.",
+      full: "That room is full.", replaced: "You opened this room somewhere else.", removed: "The host removed you from the room.", offline: "Cannot reach the server. Trying again…" },
+    onlineRules: ["Online: if a player does nothing for 30 seconds, the turn is played for them.", "Online: if a player disconnects, their coins keep playing and they can come back."],
+    title: "Dhayakattai", count: "Number of players", start: "Start game", cancel: "Cancel", close: "Close", newGame: "New game",
+    rules: "How to play", results: "Final places", person: "Person", bot: "Bot", player: n => `Player ${n}`, botName: n => `Bot ${n}`,
+    nameLabel: n => `Name of player ${n}`, soundOn: "Sound: on", soundOff: "Sound: off", normal: "Speed: normal", fast: "Speed: fast",
+    turn: n => `${n}'s turn`, roll: "Roll the dice", rolling: "Rolling…", botRoll: "Bot is playing…", done: "Game finished", outside: "Not entered", square: "Square", place: n => `Place ${n}`,
+    pick: "Choose a coin to move", pickHint: "Pick a number, then tap a glowing coin.", numbers: "Numbers to use", home: n => `Home ${n}/6`, hand: n => `In hand ${n}`, noCut: "No cut yet", hasCut: "Has cut",
+    begin: "Roll a 1 to bring in your first coin.", mapLabel: "Path of the bottom player's coins, from the bottom X to the centre",
+    moveLabel: (from, v) => from ? `Move the coin on square ${from} by ${v}` : "Bring in a coin", useLabel: v => `Use ${v}`,
+    rolled: r => `Rolled ${r.d}.` + (r.again ? " One more roll!" : r.lost ? " No coin can move." : ""),
+    moved: r => (r.from ? `Moved ${r.v}.` : "Brought a coin in.") + (r.to === HOME ? " It reached the centre!" : ""),
+    cutMsg: n => ` Cut ${n}! One more roll.`, finish: r => ` Finished in place ${r.rank}!`,
+    ruleItems: ["Each player has 6 coins. The first coin comes in on its own X square with a 1 (dhayam). Once you have rolled a 1, both 1 and 5 can bring in new coins.", "The two dice have sides 0, 1, 2 and 3 and are added together. 0 and 0 together count as 12.",
+      "Rolling 1, 5, 6 or 12 gives one more roll, with no limit. After the last roll, choose a coin for each number.", "Coins go anticlockwise around the outside, then clockwise through the two inner rings to the centre. The other players follow the same path from their own side.",
+      "Landing on an opponent's coins sends them all back to hand and gives one more roll.", "Coins on X squares are safe, and different players can share them.",
+      "You must cut at least one coin before your coins can leave the outer ring. This is dropped only if cutting becomes impossible.", "The centre needs the exact number.", "Play continues until the last player finishes."]
+  },
+  ta: {
+    games: "விளையாட்டுகள்", online: "ஆன்லைனில் விளையாடு", yourName: "உங்கள் பெயர்", openRooms: "வீரர்களுக்காகக் காத்திருக்கும் அறைகள்", noRooms: "எந்த அறையும் இல்லை. கீழே ஒன்றை உருவாக்கவும்.", joinByCode: "அறைக் குறியீட்டால் சேர",
+    codeHint: "அறைக் குறியீடு", passHint: "கடவுக்குறி", join: "சேர்", createRoom: "அறையை உருவாக்க", roomName: "அறையின் பெயர் (விருப்பம்)", room: id => `அறை ${id}`, lock: "4 இலக்கக் கடவுக்குறியால் பூட்டு",
+    create: "அறையை உருவாக்கு", roomCode: "அறைக் குறியீடு", passIs: p => `கடவுக்குறி: ${p}`, share: "இணைப்பைப் பகிர்", copied: "இணைப்பு நகலெடுக்கப்பட்டது.", leave: "வெளியேறு", addBot: "கணினியைச் சேர்", remove: "நீக்கு",
+    host: "நடத்துநர்", you: "நீங்கள்", offline: "இணைப்பில் இல்லை", locked: "பூட்டியது", open: "திறந்தது", back: id => `அறை ${id}-க்குத் திரும்பு`, waitFor: n => `${n} ஆடக் காத்திருக்கிறது`, needTwo: "குறைந்தது 2 வீரர்கள் தேவை.",
+    waitHost: "நடத்துநர் தொடங்கக் காத்திருக்கிறது.", ready: "அனைவரும் வந்ததும் தொடங்கவும்.", lobby: "தொடங்கக் காத்திருக்கிறது", reconnect: "இணைப்பு துண்டிக்கப்பட்டது. மீண்டும் இணைக்கிறது…", backLobby: "மீண்டும் விளையாடு",
+    askLeave: "அறையை விட்டு வெளியேறவா? உங்கள் காய்களைக் கணினி ஆடும்.",
+    errors: { size: "2 முதல் 4 வீரர்களைத் தேர்ந்தெடுக்கவும்.", badcode: "கடவுக்குறி 4 இலக்கங்களாக இருக்க வேண்டும்.", busy: "அறைகள் அதிகமாக உள்ளன. பிறகு முயலவும்.", noroom: "அந்தக் குறியீட்டில் அறை இல்லை.", othergame: "அந்த அறை பரமபதத்துக்கானது. அந்த ஆட்டத்தைத் திறந்து சேரவும்.", gone: "அந்த அறை மூடப்பட்டது.",
+      wait: "பல தவறான கடவுக்குறிகள். 10 நிமிடம் கழித்து முயலவும்.", needcode: "இந்த அறை பூட்டியுள்ளது. கடவுக்குறியை உள்ளிடவும்.", wrongcode: "தவறான கடவுக்குறி.", started: "அந்த ஆட்டம் ஏற்கெனவே தொடங்கிவிட்டது.",
+      full: "அந்த அறை நிரம்பிவிட்டது.", replaced: "இந்த அறையை வேறு இடத்தில் திறந்துள்ளீர்கள்.", removed: "நடத்துநர் உங்களை அறையிலிருந்து நீக்கினார்.", offline: "சேவையகத்தை அணுக முடியவில்லை. மீண்டும் முயல்கிறது…" },
+    onlineRules: ["ஆன்லைனில்: 30 விநாடிகள் எதுவும் செய்யாவிட்டால் ஆட்டம் தானாக ஆடப்படும்.", "ஆன்லைனில்: இணைப்பு துண்டிக்கப்பட்டால் காய்கள் தொடர்ந்து ஆடும். வீரர் திரும்பி வரலாம்."],
+    title: "தாயக்கட்டை", count: "வீரர்களின் எண்ணிக்கை", start: "தொடங்கு", cancel: "ரத்து", close: "மூடு", newGame: "புதிய ஆட்டம்",
+    rules: "விதிமுறைகள்", results: "இறுதி இடங்கள்", person: "நபர்", bot: "கணினி", player: n => `வீரர் ${n}`, botName: n => `கணினி ${n}`,
+    nameLabel: n => `வீரர் ${n} பெயர்`, soundOn: "ஒலி: ஆம்", soundOff: "ஒலி: இல்லை", normal: "வேகம்: இயல்பு", fast: "வேகம்: அதிகம்",
+    turn: n => `${n} முறை`, roll: "பகடையை உருட்டு", rolling: "உருளுகிறது…", botRoll: "கணினி ஆடுகிறது…", done: "ஆட்டம் முடிந்தது", outside: "நுழையவில்லை", square: "கட்டம்", place: n => `இடம் ${n}`,
+    pick: "காயைத் தேர்வு செய்க", pickHint: "எண்ணைத் தேர்ந்து, ஒளிரும் காயைத் தொடவும்.", numbers: "பயன்படுத்த வேண்டிய எண்கள்", home: n => `பழம் ${n}/6`, hand: n => `கையில் ${n}`, noCut: "இன்னும் வெட்டவில்லை", hasCut: "வெட்டியாயிற்று",
+    begin: "முதல் காயை இறக்க 1 (தாயம்) விழ வேண்டும்.", mapLabel: "கீழே உள்ள வீரரின் காய்கள் செல்லும் பாதை",
+    moveLabel: (from, v) => from ? `கட்டம் ${from}-இல் உள்ள காயை ${v} நகர்த்து` : "காயை இறக்கு", useLabel: v => `${v}-ஐப் பயன்படுத்து`,
+    rolled: r => `${r.d} விழுந்தது.` + (r.again ? " மீண்டும் ஒரு முறை!" : r.lost ? " எந்தக் காயும் நகர முடியாது." : ""),
+    moved: r => (r.from ? `${r.v} நகர்ந்தது.` : "காய் இறங்கியது.") + (r.to === HOME ? " காய் பழுத்தது!" : ""),
+    cutMsg: n => ` ${n} காய் வெட்டப்பட்டது! மீண்டும் ஒரு முறை.`, finish: r => ` முடித்தாயிற்று! இடம் ${r.rank}.`,
+    ruleItems: ["ஒவ்வொருவருக்கும் 6 காய்கள். முதல் காயை இறக்க 1 (தாயம்) விழ வேண்டும். அதன் பிறகு 1 அல்லது 5 விழுந்தால் தன் X கட்டத்தில் புதிய காயை இறக்கலாம்.", "இரண்டு தாயக்கட்டைகளிலும் 0, 1, 2, 3 உள்ளன. இரண்டையும் கூட்ட வேண்டும். இரண்டும் 0 என்றால் 12.",
+      "1, 5, 6 அல்லது 12 விழுந்தால் மீண்டும் ஒரு முறை உருட்டலாம். இதற்கு வரம்பு இல்லை. கடைசியாக உருட்டிய பிறகு ஒவ்வொரு எண்ணுக்கும் ஒரு காயைத் தேர்ந்தெடுக்கவும்.", "காய்கள் வெளிச் சுற்றில் இடஞ்சுழியாகவும், உள் சுற்றுகளில் வலஞ்சுழியாகவும் சென்று நடுவை அடையும். மற்ற வீரர்களுக்கும் அவரவர் பக்கத்திலிருந்து இதே பாதை.",
+      "எதிரியின் காய்கள் உள்ள கட்டத்தில் நின்றால் அவை அனைத்தும் வெட்டப்படும். மீண்டும் ஒரு முறை உருட்டலாம்.", "X கட்டங்களில் காய்களை வெட்ட முடியாது. பலர் சேர்ந்து இருக்கலாம்.",
+      "ஒரு காயையாவது வெட்டிய பிறகே உள்ளே செல்ல முடியும். வெட்டவே முடியாத நிலை வந்தால் மட்டும் இது தேவையில்லை.", "நடுவை அடையச் சரியான எண் விழ வேண்டும்.", "கடைசி வீரர் முடிக்கும் வரை ஆட்டம் தொடரும்."]
+  }
+};
+
+/* ---------- State ---------- */
+const $ = id => document.getElementById(id);
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* play on without saving */ } };
+const prefs = Object.assign({ lang: "en", sound: true, fast: false }, load("padham.prefs"));
+let game = load("dhayam.game");
+let last = null;      // result of the latest roll, for the message
+let busy = false;     // a roll is being animated
+let net = null;       // the online room, or null when playing on this device
+let run = 0;          // changes with every new game, which stops old animations
+let tokens = [];      // tokens[player][coin]
+let chosen = 0;       // the number picked for the next move
+let seats = [{ name: "", bot: false }, { name: "", bot: true }];
+
+const t = () => TEXT[prefs.lang];
+const nameOf = (p, i) => p.name || (p.bot ? t().botName(i + 1) : t().player(i + 1));
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const pace = ms => prefs.fast || net?.queue.length > 2 ? ms * .3 : ms;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const paint = (e, i, count) => { const [c, on] = SIDES[sideOf(i, count)]; e.style.setProperty("--c", c); e.style.setProperty("--on", on); return e; };
+const chip = (i, count) => paint(el("span", "chip", i + 1), i, count);
+
+/* ---------- Sound ---------- */
+let audio;
+function tone(from, to, len, delay = 0, type = "triangle", vol = .12) {
+  if (!prefs.sound) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") { audio.resume().catch(() => {}); if (!navigator.userActivation?.hasBeenActive) return; }
+    const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + len);
+  } catch { /* sound is optional */ }
+}
+const sounds = {
+  roll() { for (let i = 0; i < 6; i++) tone(170 + Math.random() * 160, 90, .05, i * .09, "square", .05); },
+  step() { tone(520, 430, .06); },
+  cut() { tone(620, 90, .6, 0, "sawtooth", .07); },
+  home() { [392, 494, 587, 784].forEach((f, i) => tone(f, f, .18, i * .1)); },
+  finish() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, .28, i * .13)); }
+};
+
+/* ---------- Drawing ---------- */
+const EDGE = .8, WIDTH = 7 + 2 * EDGE; // the board in squares, with room outside for coins in hand
+const at = (e, x, y) => { e.style.left = x / WIDTH * 100 + "%"; e.style.top = y / WIDTH * 100 + "%"; };
+const put = (token, [x, y]) => at(token, x, y);
+const middle = cell => [EDGE + cell % 7 + .5, EDGE + Math.floor(cell / 7) + .5];
+function handSpot(side, i) {
+  const along = EDGE + 3.5 + (i - 2.5) * .56, near = EDGE / 2, far = WIDTH - near;
+  return [[along, far], [far, along], [along, near], [near, along]][side];
+}
+const spot = (who, pos, coin) => pos ? middle(cellOf(game, who, pos)) : handSpot(sideOf(who, game.players.length), coin);
+function size(token, s) { token.style.width = token.style.height = s / WIDTH * 100 + "cqw"; token.style.fontSize = s * .52 / WIDTH * 100 + "cqw"; }
+let cells = [], trays = [];
+function makeBoard() {
+  cells = GRID.map((n, i) => {
+    const b = el("button", i in MARKED ? "cell x" : "cell");
+    if (i in MARKED) b.style.setProperty("--bg", MARKED[i]);
+    at(b, EDGE + i % 7, EDGE + Math.floor(i / 7));
+    return b;
+  });
+  trays = SIDES.map((_, side) => {
+    const b = el("button", "tray"), [x, y] = handSpot(side, 0), flat = side % 2 === 0;
+    at(b, flat ? x - .33 : x - .33, y - .33);
+    b.style.width = (flat ? 3.46 : .66) / WIDTH * 100 + "%"; b.style.height = (flat ? .66 : 3.46) / WIDTH * 100 + "%";
+    return b;
+  });
+  $("board").append(...cells, ...trays);
+  const map = $("pathMap"), svg = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); map.append(e); };
+  GRID.forEach((n, i) => svg("rect", { x: i % 7, y: Math.floor(i / 7), width: 1, height: 1, fill: MARKED[i] || "#fff", stroke: "#808080", "stroke-width": .05 }));
+  svg("polyline", { points: PATHS[0].slice(1).map(c => `${c % 7 + .5},${Math.floor(c / 7) + .5}`).join(" "), fill: "none", stroke: "#b3171c", "stroke-width": .11, "stroke-linejoin": "round" });
+  svg("circle", { cx: 3.5, cy: 6.5, r: .2, fill: "#b3171c" }); svg("circle", { cx: 3.5, cy: 3.5, r: .26, fill: "none", stroke: "#b3171c", "stroke-width": .11 });
+  for (const n of [9, 16, 22, 27, 35, 46]) { // arrows along the way
+    const a = PATHS[0][n], b = PATHS[0][n + 1], turn = Math.atan2(Math.floor(b / 7) - Math.floor(a / 7), b % 7 - a % 7) * 180 / Math.PI;
+    svg("path", { d: "M-.12 -.22 L.2 0 L-.12 .22 Z", fill: "#b3171c", transform: `translate(${(a % 7 + b % 7) / 2 + .5} ${(Math.floor(a / 7) + Math.floor(b / 7)) / 2 + .5}) rotate(${turn})` });
+  }
+}
+// A player's coins on one square are stacked and show their number; different players stand side by side.
+function layout() {
+  const groups = new Map();
+  game.players.forEach((p, who) => p.coins.forEach((pos, i) => {
+    const token = tokens[who][i];
+    token.textContent = "";
+    if (!pos) { size(token, .5); return put(token, spot(who, 0, i)); }
+    const cell = cellOf(game, who, pos), here = groups.get(cell) || groups.set(cell, new Map()).get(cell);
+    here.set(who, [...(here.get(who) || []), token]);
+  }));
+  for (const [cell, here] of groups) {
+    const [x, y] = middle(cell), n = here.size;
+    [...here.values()].forEach((stack, k) => {
+      const spread = n > 1 ? .22 : 0;
+      for (const token of stack) { size(token, n > 1 ? .42 : .62); put(token, [x + (k % 2 ? spread : -spread), y + (n > 2 ? k > 1 ? spread : -spread : 0)]); }
+      if (stack.length > 1) stack.at(-1).textContent = stack.length;
+    });
+  }
+}
+function makeTokens() {
+  dropTokens();
+  const n = game.players.length;
+  tokens = game.players.map((p, who) => p.coins.map(() => { const e = paint(el("div", "token"), who, n); $("board").append(e); return e; }));
+  const used = game.players.map((p, i) => sideOf(i, n));
+  trays.forEach((b, side) => b.hidden = !used.includes(side));
+}
+function dropTokens() { tokens.flat().forEach(e => e.remove()); tokens = []; }
+const sticks = document.querySelectorAll(".stick");
+let spin = 0;
+function showDice([a, b], turnIt) {
+  if (turnIt) spin += 2;
+  [a, b].forEach((v, i) => {
+    sticks[i].style.transitionDuration = turnIt ? pace(800) + "ms" : "0s";
+    sticks[i].style.transform = `translateZ(calc(var(--h) * -1)) rotateX(${-90 * v + (spin + (turnIt && i ? 1 : 0)) * 360}deg)`;
+  });
+  if (turnIt) spin++;
+}
+function makeDice() {
+  for (const stick of sticks) for (let v = 0; v < 4; v++) {
+    const f = el("div", "side");
+    f.style.transform = `rotateX(${90 * v}deg) translateZ(var(--h))`;
+    for (let i = 0; i < v; i++) f.append(el("i"));
+    stick.append(f);
+  }
+}
+function message() {
+  const mine = choosing() && options(game).length > 1;
+  if (!last) return mine ? t().pickHint : game.players[game.turn].coins.some(c => c) ? "" : t().begin;
+  let text = `${nameOf(game.players[last.who], last.who)}: `;
+  if (last.kind === "roll") return text + t().rolled(last) + (mine ? " " + t().pickHint : "");
+  text += t().moved(last);
+  if (last.cuts.length) text += t().cutMsg([...new Set(last.cuts.map(c => c[0]))].map(i => nameOf(game.players[i], i)).join(", "));
+  return text + (last.rank ? t().finish(last) : "");
+}
+const myTurn = () => !game.over && (net ? net.live && game.phase === 1 && game.turn === game.you : true) && !game.players[game.turn].bot;
+const choosing = () => !busy && !net?.asked && myTurn() && !game.rolling;
+function drawButton() {
+  const wait = busy || net?.asked, p = game.players[game.turn];
+  $("roll").disabled = wait || !myTurn() || !game.rolling;
+  $("roll").textContent = game.over ? t().done : net && !game.phase ? t().lobby : wait ? "…" : !net && p.bot ? t().botRoll : !myTurn() ? t().waitFor(nameOf(p, game.turn)) : game.rolling ? t().roll : t().pick;
+}
+// Shows the rolled numbers and which coins can use the picked one.
+function drawChoices() {
+  const all = choosing() ? options(game) : [];
+  if (!all.some(m => m.v === chosen)) chosen = all[0]?.v || 0;
+  const keep = $("pool").contains(document.activeElement);
+  $("pool").replaceChildren(...game.pool.map((v, i) => {
+    const b = el("button", "", v);
+    b.disabled = !all.some(m => m.v === v); b.ariaLabel = t().useLabel(v);
+    b.ariaPressed = v === chosen && game.pool.indexOf(v) === i;
+    b.onclick = () => { chosen = v; drawChoices(); };
+    return b;
+  }));
+  if (keep) $("pool").querySelector("[aria-pressed=true]")?.focus();
+  for (const b of [...cells, ...trays]) { b.classList.remove("can", "target"); b.disabled = true; b.onclick = b.onmouseenter = b.onmouseleave = b.onfocus = b.onblur = null; b.removeAttribute("aria-label"); }
+  for (const m of all.filter(m => m.v === chosen)) {
+    const b = m.from ? cells[cellOf(game, game.turn, m.from)] : trays[sideOf(game.turn, game.players.length)], goal = cells[cellOf(game, game.turn, landing(m.from, m.v))];
+    b.classList.add("can"); b.disabled = false; b.ariaLabel = t().moveLabel(m.from, m.v);
+    b.onmouseenter = b.onfocus = () => goal.classList.add("target");
+    b.onmouseleave = b.onblur = () => goal.classList.remove("target");
+    b.onclick = () => move(m);
+  }
+}
+function draw() {
+  layout();
+  $("turn").textContent = game.over ? t().done : net && !game.phase ? t().lobby : t().turn(nameOf(game.players[game.turn], game.turn));
+  $("message").textContent = net && !net.live ? t().reconnect : net && !game.phase ? "" : message();
+  drawButton(); drawChoices();
+  $("players").replaceChildren(...game.players.map((p, i) => {
+    const li = el("li", !game.over && i === game.turn ? "now" : ""), name = el("span", "name", nameOf(p, i)), pos = el("span", "pos", p.rank ? t().place(p.rank) : t().home(p.coins.filter(c => c === HOME).length));
+    if (p.bot && p.name) name.append(" ", el("small", "", t().bot));
+    if (net && i === game.you) name.append(" ", el("small", "", t().you));
+    if (net && !p.on) name.append(" ", el("small", "", t().offline));
+    if (!p.rank) name.append(el("br"), el("small", "", `${t().hand(p.coins.filter(c => !c).length)} · ${p.cut ? t().hasCut : t().noCut}`));
+    li.append(chip(i, game.players.length), name, pos);
+    return li;
+  }));
+}
+function drawText() {
+  document.documentElement.lang = prefs.lang;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t()[e.dataset.t]);
+  $("newBtn").textContent = net ? t().leave : t().newGame; $("rulesBtn").textContent = t().rules;
+  $("langBtn").textContent = $("setupLang").textContent = $("onlineLang").textContent = prefs.lang === "en" ? "தமிழ்" : "English";
+  $("soundBtn").textContent = prefs.sound ? t().soundOn : t().soundOff;
+  $("speedBtn").textContent = prefs.fast ? t().fast : t().normal;
+  $("ruleList").replaceChildren(...t().ruleItems.concat(canOnline ? t().onlineRules : []).map(x => el("li", "", x)));
+  $("pathMap").setAttribute("aria-label", t().mapLabel); $("pool").ariaLabel = t().numbers;
+  drawSeats(); drawRanking(); drawOnline(); drawLobby();
+  if (tokens.length && !busy) draw();
+}
+function drawRanking() {
+  if (game?.over) $("ranking").replaceChildren(...game.players.map((p, i) => [p.rank, nameOf(p, i)]).sort((a, b) => a[0] - b[0]).map(x => el("li", "", x[1])));
+}
+
+/* ---------- Movement ---------- */
+// Timers are used instead of animation frames so the game keeps going in a background tab.
+async function glide(token, points, ms, id) {
+  if (calm.matches) return put(token, points.at(-1));
+  const lens = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  const total = lens.reduce((a, b) => a + b, 0), began = performance.now();
+  for (let k = 0; k < 1 && id === run;) {
+    k = Math.min(1, (performance.now() - began) / ms);
+    let left = k * total, i = 0;
+    while (i < lens.length - 1 && left > lens[i]) left -= lens[i++];
+    const f = lens[i] ? Math.min(1, left / lens[i]) : 1, a = points[i], b = points[i + 1];
+    put(token, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+    await sleep(14);
+  }
+}
+// Shows one roll or move. The game already holds the result, so the coins are drawn where they were.
+async function animate(r, id) {
+  if (r.kind === "roll") {
+    sounds.roll(); showDice([r.a, r.b], true);
+    await sleep(calm.matches ? 150 : pace(850));
+    if (id === run && r.lost) { last = r; $("message").textContent = message(); await sleep(pace(700)); }
+    return;
+  }
+  const token = tokens[r.who][r.coin], stay = game.players[r.who].coins.flatMap((c, i) => r.from && c === r.from ? [tokens[r.who][i]] : []);
+  token.textContent = ""; stay.forEach((e, i) => e.textContent = i === stay.length - 1 && i ? stay.length : "");
+  token.classList.add("moving"); size(token, .62);
+  for (let n = r.from + 1; n <= r.to && id === run; n++) {
+    sounds.step();
+    await glide(token, [spot(r.who, n - 1, r.coin), spot(r.who, n, r.coin)], pace(170), id);
+    await sleep(pace(40));
+  }
+  if (id === run && r.cuts.length) {
+    sounds.cut();
+    await Promise.all(r.cuts.map(([who, i, pos]) => { tokens[who][i].textContent = ""; return glide(tokens[who][i], [spot(who, pos, i), spot(who, 0, i)], pace(700), id); }));
+  }
+  if (id === run && r.rank) sounds.finish(); else if (id === run && r.to === HOME) sounds.home();
+  token.classList.remove("moving");
+}
+// Plays one step on this device: change the game, save it, then show it.
+async function step(change) {
+  if (busy || !game || game.over) return;
+  const id = run;
+  busy = true;
+  const r = change();
+  store("dhayam.game", game); // saved before the animation, so a refresh cannot undo a roll
+  drawWait();
+  await animate(r, id);
+  if (id !== run) return;
+  last = r; busy = false; draw(); next();
+}
+function drawWait() { drawButton(); $("board").querySelectorAll(".can, .target").forEach(b => { b.classList.remove("can", "target"); b.disabled = true; }); $("pool").querySelectorAll("button").forEach(b => b.disabled = true); }
+function play() {
+  if (busy || !game || !myTurn() || !game.rolling || net?.asked) return;
+  if (net) { net.asked = true; drawWait(); return say("roll"); }
+  step(() => rollSticks(game, ...throwDice()));
+}
+function move(m) {
+  if (!choosing()) return;
+  if (net) { net.asked = true; drawWait(); return say("move", m.coin, m.v); }
+  step(() => moveCoin(game, m.coin, m.v));
+}
+// Moves by itself when the player has only one possible move.
+async function offer() {
+  if (!choosing() || options(game).length !== 1) return;
+  const id = run, shown = last;
+  await sleep(pace(500));
+  if (id === run && shown === last && choosing()) move(options(game)[0]);
+}
+async function next() {
+  if (game.over) { drawRanking(); $("results").showModal(); return; }
+  const bot = game.players[game.turn].bot, id = run;
+  if (!bot) return offer();
+  await sleep(pace(700));
+  while (id === run && document.querySelector("dialog[open]")) await sleep(200);
+  if (id !== run) return;
+  if (game.rolling) step(() => rollSticks(game, ...throwDice()));
+  else { const m = botChoice(game); step(() => moveCoin(game, m.coin, m.v)); }
+}
+function begin(g) {
+  run++; busy = false; last = null; game = g;
+  store("dhayam.game", game);
+  makeTokens(); showDice(game.dice, false); draw();
+  if (!game.over) next();
+}
+
+/* ---------- Online rooms ---------- */
+const canOnline = false; // this version has no room server
+let ws = null, roomList = [], cap = 4, netError = "";
+let seat = null;      // {id, token, pass}: lets this tab come back after a refresh
+try { seat = JSON.parse(sessionStorage.getItem("dhayam.seat")); } catch { /* no saved seat */ }
+let newPass = "";
+const say = (...parts) => { if (ws?.readyState === 1) ws.send(parts.map(p => String(p).replace(/[\t\n]/g, " ")).join("\t")); };
+
+function keepSeat(s) {
+  seat = s;
+  try { if (s) sessionStorage.setItem("dhayam.seat", JSON.stringify(s)); else sessionStorage.removeItem("dhayam.seat"); } catch { /* play on */ }
+  store("dhayam.seat", s);
+  history.replaceState(null, "", location.pathname + (s ? "?room=" + s.id : ""));
+}
+function connect() {
+  if (ws && ws.readyState < 2) return;
+  const url = new URL("ws", location.href);
+  url.protocol = url.protocol.replace("http", "ws"); url.hash = ""; url.search = "?game=dhayam";
+  const mine = ws = new WebSocket(url);
+  mine.onopen = () => { if (netError === "offline") showError(""); if (seat) say("resume", seat.id, seat.token); else say("list"); };
+  mine.onmessage = e => { if (mine === ws) receive(JSON.parse(e.data)); };
+  mine.onclose = () => {
+    if (mine !== ws) return;
+    if (net) { net.live = false; $("message").textContent = t().reconnect; }
+    else showError("offline");
+    if (seat || $("online").open) setTimeout(connect, 2000);
+  };
+}
+function receive(m) {
+  if (m.t === "rooms") { roomList = m.rooms; drawOnline(); }
+  else if (m.t === "joined") {
+    keepSeat({ id: m.id, token: m.token, pass: seat?.id === m.id ? seat.pass : newPass });
+    newPass = "";
+    run++; busy = false; last = null;             // stops the game on this device; it stays saved
+    net = { queue: [], live: true, asked: false, shown: -1, pumping: false };
+    showError("");
+    document.querySelectorAll("dialog[open]").forEach(d => d.close());
+    $("newBtn").textContent = t().leave; $("onlineBtn").hidden = true;
+  }
+  else if (m.t === "room" || m.t === "roll") { if (net) { net.queue.push(m); pump(net); } }
+  else if (m.t === "left") goHome();
+  else if (m.t === "error") {
+    if (net || m.code === "gone") { goHome(); openOnline(); }
+    showError(m.code);
+    if (m.code === "needcode" || m.code === "wrongcode") { $("joinPass").focus(); $("joinPass").select(); }
+  }
+}
+// Rolls and room changes are shown strictly in the order the server sent them.
+async function pump(n) {
+  if (n.pumping) return;
+  n.pumping = true;
+  while (net === n && n.queue.length) {
+    const m = n.queue.shift();
+    if (m.t === "roll") {
+      n.asked = false;
+      const show = !document.hidden && n.queue.length < 8 && tokens.length === m.s.players.length;
+      if (show) {
+        const id = run;
+        busy = true;
+        game = m.s; drawWait();
+        await animate(m.r, id);
+        if (id !== run) return;
+        busy = false;
+      } else if (m.r.kind === "roll") showDice([m.r.a, m.r.b], false);
+      last = m.r;
+    }
+    showState(m.s, n);
+  }
+  n.pumping = false;
+}
+function showState(s, n) {
+  game = s;
+  if (tokens.length !== s.players.length) makeTokens();
+  const fresh = n.shown !== s.phase;
+  if (fresh) {
+    n.shown = s.phase;
+    if (s.phase !== 2) { last = null; showDice(s.dice, false); $("results").close(); }
+    if (s.phase === 0) $("online").close();
+  }
+  if (s.phase === 0 && !$("lobby").open) $("lobby").showModal();
+  if (s.phase !== 0) $("lobby").close();
+  draw(); drawLobby();
+  if (s.phase === 2) { drawRanking(); if (fresh) $("results").showModal(); }
+  $("again").hidden = s.phase === 2 && s.you !== s.host;
+  $("again").textContent = t().backLobby;
+  if (!n.queue.length) offer();
+}
+function leave() { if (net?.live) say("leave"); else goHome(); }
+// Leaves online play and returns to the game on this device.
+function goHome() {
+  net = null; run++; busy = false; last = null; game = null;
+  keepSeat(null);
+  dropTokens(); $("pool").replaceChildren();
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  $("onlineBtn").hidden = false; $("again").hidden = false;
+  $("players").replaceChildren(); $("turn").textContent = $("message").textContent = "";
+  $("roll").disabled = true; $("roll").textContent = t().roll;
+  drawText(); $("again").textContent = t().newGame;
+  startLocal();
+}
+function showError(code) { netError = code; $("netError").textContent = code ? t().errors[code] || code : ""; }
+function drawOnline() {
+  $("cap").textContent = cap; $("capLess").disabled = cap <= MIN; $("capMore").disabled = cap >= MAX;
+  $("capLess").ariaLabel = `${t().count} −`; $("capMore").ariaLabel = `${t().count} +`;
+  $("joinId").placeholder = $("joinId").ariaLabel = t().codeHint;
+  $("joinPass").placeholder = $("joinPass").ariaLabel = $("newPass").placeholder = $("newPass").ariaLabel = t().passHint;
+  showError(netError);
+  const old = load("dhayam.seat");
+  $("resume").hidden = !old?.id; $("resume").textContent = old?.id ? t().back(old.id) : "";
+  if (!roomList.length) return $("roomList").replaceChildren(el("span", "", t().noRooms));
+  const focused = $("roomList").contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  $("roomList").replaceChildren(...roomList.map(r => {
+    const b = el("button", "plain"); b.dataset.id = r.id;
+    b.append(el("span", "", r.title || t().room(r.id)), el("span", "", `${r.count}/${r.cap} · ${r.locked ? "🔒 " + t().locked : t().open}`));
+    b.onclick = () => {
+      $("joinId").value = r.id; $("joinPass").value = "";
+      if (r.locked) { showError("needcode"); $("joinPass").focus(); } else join();
+    };
+    return b;
+  }));
+  if (focused) $("roomList").querySelector(`[data-id="${focused}"]`)?.focus();
+}
+function drawLobby() {
+  if (!net || !game || game.phase) return;
+  const host = game.you === game.host, enough = game.players.length >= MIN;
+  $("lobbyTitle").textContent = game.title || t().room(game.id);
+  $("code").textContent = game.id;
+  $("lobbyPass").textContent = game.locked ? seat?.pass ? t().passIs(seat.pass) : "🔒 " + t().locked : "";
+  $("lobbySeats").replaceChildren(...game.players.map((p, i) => {
+    const li = el("li"), name = el("span", "", nameOf(p, i));
+    const notes = [i === game.you && t().you, i === game.host && t().host, !p.on && t().offline].filter(Boolean);
+    if (notes.length) name.append(" ", el("small", "", "(" + notes.join(", ") + ")"));
+    li.append(chip(i, game.players.length), name);
+    if (host && i !== game.you) { const b = el("button", "plain", t().remove); b.onclick = () => say("remove", i); b.ariaLabel = `${t().remove}: ${nameOf(p, i)}`; li.append(b); }
+    return li;
+  }));
+  $("lobbyHint").textContent = `${game.players.length}/${game.cap} · ` + (!enough ? t().needTwo : host ? t().ready : t().waitHost);
+  $("addBot").hidden = $("startOnline").hidden = !host;
+  $("addBot").disabled = game.players.length >= game.cap; $("startOnline").disabled = !enough;
+}
+function openOnline() {
+  $("setup").close();
+  $("myName").value = prefs.name || "";
+  drawOnline(); $("online").showModal();
+  if (ws?.readyState === 1) say("list"); else connect();
+}
+const myName = () => { prefs.name = $("myName").value.trim(); store("padham.prefs", prefs); return prefs.name; };
+function join() {
+  const id = $("joinId").value.trim().toUpperCase();
+  if (id.length !== 5) return showError("noroom");
+  showError(""); say("join", id, myName(), $("joinPass").value.trim());
+}
+async function shareLink() {
+  const url = location.origin + location.pathname + "?room=" + game.id;
+  if (navigator.share) { try { await navigator.share({ title: t().title, url }); } catch { /* cancelled */ } return; }
+  try { await navigator.clipboard.writeText(url); }
+  catch { // plain http pages have no clipboard access
+    const box = el("textarea"); box.value = url; $("lobby").append(box); box.select(); document.execCommand("copy"); box.remove();
+  }
+  $("lobbyHint").textContent = t().copied;
+}
+$("onlineBtn").onclick = $("setupOnline").onclick = openOnline;
+$("onlineBtn").hidden = $("setupOnline").hidden = !canOnline;
+$("joinBtn").onclick = join;
+$("joinId").onkeydown = $("joinPass").onkeydown = e => { if (e.key === "Enter") join(); };
+$("resume").onclick = () => { seat = load("dhayam.seat"); if (seat) say("resume", seat.id, seat.token); };
+$("lock").onchange = () => { $("newPass").hidden = !$("lock").checked; if ($("lock").checked) $("newPass").focus(); };
+$("createBtn").onclick = () => {
+  const pass = $("lock").checked ? $("newPass").value.trim() : "";
+  if ($("lock").checked && !/^[0-9]{4}$/.test(pass)) { showError("badcode"); return $("newPass").focus(); }
+  newPass = pass; showError(""); say("create", myName(), $("newTitle").value.trim(), cap, pass);
+};
+$("capLess").onclick = () => { cap--; drawOnline(); };
+$("capMore").onclick = () => { cap++; drawOnline(); };
+$("addBot").onclick = () => say("bot");
+$("startOnline").onclick = () => say("start");
+$("leaveLobby").onclick = leave;
+$("share").onclick = shareLink;
+$("lobby").oncancel = e => e.preventDefault();
+$("lobby").onclose = () => { if (net && game?.phase === 0 && !$("lobby").open) $("lobby").showModal(); };
+$("online").onclose = () => { if (!net && !game && !$("setup").open && !$("online").open) openSetup(); };
+setInterval(() => { if ($("online").open && !net) say("list"); }, 3000);
+
+/* ---------- Setup and buttons ---------- */
+function drawSeats() {
+  $("count").textContent = seats.length;
+  $("less").disabled = seats.length <= MIN; $("more").disabled = seats.length >= MAX;
+  $("less").ariaLabel = `${t().count} −`; $("more").ariaLabel = `${t().count} +`;
+  $("seats").replaceChildren(...seats.map((s, i) => {
+    const row = el("div", "seat"), input = el("input"), kind = el("button", "plain", s.bot ? t().bot : t().person);
+    input.value = s.name; input.maxLength = 16; input.placeholder = nameOf({ bot: s.bot }, i); input.ariaLabel = t().nameLabel(i + 1);
+    input.oninput = () => s.name = input.value.trim();
+    kind.ariaPressed = s.bot; kind.ariaLabel = `${t().player(i + 1)}: ${t().bot}`;
+    kind.onclick = () => { s.bot = !s.bot; kind.textContent = s.bot ? t().bot : t().person; kind.ariaPressed = s.bot; input.placeholder = nameOf({ bot: s.bot }, i); };
+    row.append(chip(i, seats.length), input, kind);
+    return row;
+  }));
+}
+function openSetup() {
+  if (game) seats = game.players.map(p => ({ name: p.name, bot: p.bot }));
+  $("cancel").hidden = !game;
+  drawSeats(); $("setup").showModal(); $("start").focus();
+}
+const setPref = (k, v) => { prefs[k] = v; store("padham.prefs", prefs); drawText(); };
+$("roll").onclick = play;
+$("newBtn").onclick = () => { if (!net) openSetup(); else if (confirm(t().askLeave)) leave(); };
+$("again").onclick = () => { $("results").close(); if (net) say("again"); else openSetup(); };
+$("rulesBtn").onclick = () => { $("rules").showModal(); $("rules").scrollTop = 0; };
+$("langBtn").onclick = $("setupLang").onclick = $("onlineLang").onclick = () => setPref("lang", prefs.lang === "en" ? "ta" : "en");
+$("soundBtn").onclick = () => setPref("sound", !prefs.sound);
+$("speedBtn").onclick = () => setPref("fast", !prefs.fast);
+$("less").onclick = () => { seats.pop(); drawSeats(); };
+$("more").onclick = () => { seats.push({ name: "", bot: false }); drawSeats(); $("seats").scrollTop = 1e6; };
+$("cancel").onclick = () => $("setup").close();
+$("setup").oncancel = e => { if (!game) e.preventDefault(); };
+$("start").onclick = () => { $("setup").close(); begin(newGame(seats)); };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+addEventListener("keydown", e => {
+  if (e.code === "Space" && !e.repeat && !e.target.closest("button, input, a") && !document.querySelector("dialog[open]")) {
+    e.preventDefault(); if (!$("roll").disabled) play();
+  }
+});
+
+// Continues the saved game on this device, or asks for the players.
+function startLocal() {
+  game = load("dhayam.game");
+  if (!(Array.isArray(game?.players) && game.players.length >= MIN && game.players.length <= MAX && game.players[game.turn] && Array.isArray(game.pool) && game.players.every(p => p.coins?.length === COINS))) game = null;
+  if (game) { game.players.forEach(p => p.open ??= p.cut || p.coins.some(c => c > 0)); begin(game); } // games saved before "open" existed
+  else { showDice([0, 1], false); $("roll").textContent = t().roll; $("roll").disabled = true; openSetup(); }
+}
+makeBoard(); makeDice();
+game = null;
+drawText();
+const invited = new URLSearchParams(location.search).get("room");
+if (canOnline && seat) connect();                // back to the room after a refresh
+else if (canOnline && invited) { $("joinId").value = invited.slice(0, 5).toUpperCase(); openOnline(); }
+else startLocal();
+</script>
+</body>
+</html>
